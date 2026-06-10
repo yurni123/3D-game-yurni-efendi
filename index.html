@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Mobile Racing Game - Mountain Highway Long</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #5c7fa3;
+            font-family: sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI Overlay & Kontrol Mobile */
+        .mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            box-sizing: border-box;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        .btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover { background: rgba(255, 0, 127, 0.4); transform: scale(1.05); }
+        .btn:active { background: rgba(255, 0, 127, 0.8); transform: scale(0.95); }
+
+        /* Dashboard Info */
+        #dashboard {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #ff007f;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        #dashboard h2 { margin: 0 0 5px 0; font-size: 18px; color: #ff007f; }
+        #dashboard p { margin: 3px 0; font-size: 14px; }
+
+        /* Score Koin UI */
+        #score-board {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            border-right: 5px solid #ffd700;
+            text-align: right;
+            z-index: 10;
+        }
+        #score-board h2 { margin: 0 0 5px 0; font-size: 16px; color: #ffd700; }
+        #score-board p { margin: 0; font-size: 24px; font-weight: bold; font-family: monospace; }
+
+        #reset-btn {
+            margin-top: 8px;
+            padding: 5px 10px;
+            background: #ff007f;
+            border: none;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #reset-btn:hover { background: #ff3399; }
+
+        /* --- UI TAMBAHAN: POPUP FINISH --- */
+        #finish-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        #finish-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #finish-box {
+            background: linear-gradient(135deg, #1e1e2f, #2b2b48);
+            padding: 30px 50px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 3px solid #ffd700;
+            transform: scale(0.8);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #finish-overlay.show #finish-box {
+            transform: scale(1);
+        }
+
+        #finish-box h1 {
+            color: #ffd700;
+            margin: 0 0 10px 0;
+            font-size: 32px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        #finish-box p {
+            font-size: 18px;
+            margin: 10px 0 20px 0;
+        }
+
+        #finish-box .highlight {
+            font-size: 28px;
+            color: #ff007f;
+            font-weight: bold;
+            display: block;
+            margin-top: 5px;
+        }
+
+        #play-again-btn {
+            padding: 10px 25px;
+            background: #ffd700;
+            color: #111;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255,215,0,0.4);
+            transition: all 0.2s;
+        }
+
+        #play-again-btn:hover {
+            background: #fff;
+            transform: translateY(-2px);
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="dashboard">
+        <h2>MOUNTAIN DRIVE</h2>
+        <p>Kontrol: WASD / Panah / Tombol Layar</p>
+        <p>Fitur: Hover Mobil & Drag Rintangan</p>
+        <p>Kecepatan: <span id="speedo">0</span> km/h</p>
+        <button id="reset-btn">Reset Posisi</button>
+    </div>
+
+    <div id="score-board">
+        <h2>TOTAL KOIN</h2>
+        <p><span id="coin-score">0</span></p>
+    </div>
+
+    <div id="finish-overlay">
+        <div id="finish-box">
+            <h1>Selamat! 🎉</h1>
+            <p>Kamu berhasil menyelesaikan seluruh jalur lintasan Mountain Highway!</p>
+            <p>Total koin yang dikumpulkan: <span id="final-coins" class="highlight">0</span></p>
+            <button id="play-again-btn">Main Lagi</button>
+        </div>
+    </div>
+
+    <div class="mobile-controls">
+        <div class="control-group">
+            <div class="btn" id="btn-left">←</div>
+            <div class="btn" id="btn-right">→</div>
+        </div>
+        <div class="control-group">
+            <div class="btn" id="btn-reverse">R</div>
+            <div class="btn" id="btn-gas">GAS</div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        // --- 1. SETUP AMBIENT & SCENE ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        const textureLoader = new THREE.TextureLoader();
+        textureLoader.load('background.jpg', function(texture) {
+            texture.mapping = THREE.EquirectangularReflectionMapping; 
+            scene.background = texture;
+        });
+
+        scene.fog = new THREE.FogExp2('#5c7fa3', 0.0015);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(100, 150, 50);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // --- 2. MODELING MOBIL ---
+        const carGroup = new THREE.Group();
+        
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff007f, roughness: 0.2, metalness: 0.5 }); 
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, roughness: 0.1, transparent: true, opacity: 0.6 }); 
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 }); 
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8 }); 
+        const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); 
+        const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff0000 }); 
+
+        const bodyBottom = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 4.5), bodyMat);
+        bodyBottom.position.y = 0.3;
+        bodyBottom.castShadow = true;
+        carGroup.add(bodyBottom);
+
+        const bodyTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 2.2), bodyMat);
+        bodyTop.position.set(0, 0.75, 0.2);
+        bodyTop.castShadow = true;
+        carGroup.add(bodyTop);
+
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.1), glassMat);
+        windshield.position.set(0, 0.75, -0.95);
+        windshield.rotation.x = -0.5;
+        carGroup.add(windshield);
+
+        const rearWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 0.1), glassMat);
+        rearWindow.position.set(0, 0.7, 1.35);
+        rearWindow.rotation.x = 0.5;
+        carGroup.add(rearWindow);
+
+        const spoilerWing = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.5), bodyMat);
+        spoilerWing.position.set(0, 1.1, 2.1);
+        const spoilerLeftStrut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.2), bodyMat);
+        spoilerLeftStrut.position.set(-0.9, 0.8, 2.1);
+        const spoilerRightStrut = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.2), bodyMat);
+        spoilerRightStrut.position.set(0.9, 0.8, 2.1);
+        carGroup.add(spoilerWing, spoilerLeftStrut, spoilerRightStrut);
+
+        const headlightL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.1), lightMat);
+        headlightL.position.set(-0.7, 0.35, -2.26);
+        const headlightR = headlightL.clone();
+        headlightR.position.x = 0.7;
+        carGroup.add(headlightL, headlightR);
+
+        const tailLightL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.1), tailLightMat);
+        tailLightL.position.set(-0.7, 0.4, 2.26);
+        const tailLightR = tailLightL.clone();
+        tailLightR.position.x = 0.7;
+        carGroup.add(tailLightL, tailLightR);
+
+        const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.4, 16);
+        wheelGeo.rotateZ(Math.PI / 2); 
+
+        const wheels = [];
+        const wheelPositions = [
+            { x: -1.05, y: 0.4, z: -1.3 },
+            { x: 1.05, y: 0.4, z: -1.3 },
+            { x: -1.05, y: 0.4, z: 1.3 },
+            { x: 1.05, y: 0.4, z: 1.3 }
+        ];
+
+        wheelPositions.forEach((pos) => {
+            const wGroup = new THREE.Group();
+            wGroup.position.set(pos.x, pos.y, pos.z);
+            
+            const tire = new THREE.Mesh(wheelGeo, wheelMat);
+            tire.castShadow = true;
+            wGroup.add(tire);
+
+            const rimLine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.42), rimMat);
+            wGroup.add(rimLine);
+
+            carGroup.add(wGroup);
+            wheels.push(wGroup); 
+        });
+
+        scene.add(carGroup);
+
+        // --- 3. LINTASAN JALAN RAYA PANJANG ---
+        const roadWidth = 14;
+        const roadLength = 3000; 
+        
+        const grassGeo = new THREE.PlaneGeometry(2000, roadLength + 500);
+        const grassMat = new THREE.MeshStandardMaterial({ color: 0x4ca614, roughness: 1 });
+        const grass = new THREE.Mesh(grassGeo, grassMat);
+        grass.rotation.x = -Math.PI / 2;
+        grass.receiveShadow = true;
+        scene.add(grass);
+
+        const roadGeo = new THREE.PlaneGeometry(roadWidth, roadLength);
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x333338, roughness: 0.8 });
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0.01, 0); 
+        road.receiveShadow = true;
+        scene.add(road);
+
+        const finishLineGeo = new THREE.PlaneGeometry(roadWidth, 2);
+        const finishLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        const finishLine = new THREE.Mesh(finishLineGeo, finishLineMat);
+        finishLine.rotation.x = -Math.PI / 2;
+        finishLine.position.set(0, 0.03, -roadLength / 2 + 10);
+        scene.add(finishLine);
+
+        // Marka Jalan Tengah
+        for (let i = -roadLength / 2; i < roadLength / 2; i += 20) {
+            const lineGeo = new THREE.PlaneGeometry(0.3, 7);
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
+            const line = new THREE.Mesh(lineGeo, lineMat);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(0, 0.02, i);
+            scene.add(line);
+        }
+
+        // --- 4. KOIN, OBSTACLE & DEKORASI ---
+        let totalCoins = 0;
+        let isGameFinished = false; 
+        const coinsArray = [];
+        const obstaclesArray = [];
+        const dragTargets = []; // Menyimpan mesh objek yang bisa didrag
+        const coinScoreDisplay = document.getElementById('coin-score');
+        const finishOverlay = document.getElementById('finish-overlay');
+        const finalCoinsDisplay = document.getElementById('final-coins');
+
+        const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.15, 16);
+        coinGeo.rotateX(Math.PI / 2); 
+        const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.1, emissive: 0x3a2f00 });
+
+        function createPedestrianMesh() {
+            const pedGroup = new THREE.Group();
+            
+            // Menggunakan material transparan palsu/terpisah agar Raycaster mendeteksi komponen mesh di dalamnya
+            const pedMat = new THREE.MeshStandardMaterial({ color: 0x3498db });
+            
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffdbac }));
+            head.position.y = 1.6;
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.7, 8), pedMat);
+            body.position.y = 1.1;
+            const legs = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.2), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+            legs.position.y = 0.4;
+            
+            pedGroup.add(head, body, legs);
+            
+            // Tambahkan box invisible besar untuk mempermudah deteksi klik/drag mouse
+            const interactionHitbox = new THREE.Mesh(
+                new THREE.BoxGeometry(1, 2, 1),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            interactionHitbox.position.y = 1;
+            pedGroup.add(interactionHitbox);
+            
+            pedGroup.castShadow = true;
+            return pedGroup;
+        }
+
+        function spawnEntities() {
+            coinsArray.forEach(c => scene.remove(c.mesh));
+            coinsArray.length = 0;
+            obstaclesArray.forEach(o => scene.remove(o.mesh));
+            obstaclesArray.length = 0;
+            dragTargets.length = 0;
+
+            for (let z = -roadLength / 2 + 100; z < roadLength / 2 - 100; z += 50) {
+                if (Math.random() > 0.3) {
+                    const laneRandom = Math.floor(Math.random() * 3);
+                    let xPos = 0;
+                    if (laneRandom === 0) xPos = -4; 
+                    if (laneRandom === 2) xPos = 4;  
+
+                    const coinMesh = new THREE.Mesh(coinGeo, coinMat);
+                    coinMesh.position.set(xPos, 0.7, z);
+                    scene.add(coinMesh);
+                    coinsArray.push({ mesh: coinMesh, collected: false, vVelocity: 0 });
+                }
+
+                if (Math.random() > 0.6 && Math.abs(z - (roadLength / 2 - 50)) > 100) {
+                    const pedMesh = createPedestrianMesh();
+                    const startLeft = Math.random() > 0.5;
+                    pedMesh.position.set(startLeft ? -6 : 6, 0, z + 25);
+                    scene.add(pedMesh);
+
+                    const obsData = {
+                        mesh: pedMesh,
+                        direction: startLeft ? 1 : -1, 
+                        speed: 0.03 + Math.random() * 0.03,
+                        isDragged: false // State deteksi drag & drop
+                    };
+                    
+                    obstaclesArray.push(obsData);
+                    
+                    // Masukkan seluruh child mesh ke dalam target array raycaster drag
+                    pedMesh.children.forEach(child => {
+                        child.userData.parentObstacle = obsData; // Hubungkan balik ke data utama
+                        dragTargets.push(child);
+                    });
+                }
+            }
+        }
+        spawnEntities();
+
+        function createTree(x, z) {
+            const treeGroup = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0x4a3224 }));
+            trunk.position.y = 1.1; trunk.castShadow = true; treeGroup.add(trunk);
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.5, 5), new THREE.MeshStandardMaterial({ color: 0x1b521f, roughness: 0.9 }));
+            leaves.position.y = 3.2; leaves.castShadow = true; treeGroup.add(leaves);
+            treeGroup.position.set(x, 0, z);
+            scene.add(treeGroup);
+        }
+
+        for (let z = -roadLength / 2; z < roadLength / 2; z += 45) {
+            if (Math.abs(z) > 30) { 
+                createTree(-11 - Math.random() * 10, z + (Math.random() * 10 - 5));
+                createTree(11 + Math.random() * 10, z + (Math.random() * 10 - 5));
+            }
+        }
+
+        carGroup.position.set(0, 0, roadLength / 2 - 50); 
+
+        // --- 5. KONTROL & INTERAKSIVITAS ---
+        const keys = { forward: false, backward: false, left: false, right: false };
+        let speed = 0;
+        
+        const maxSpeed = 1.0;         
+        const acceleration = 0.018;   
+        const friction = 0.008;
+        let carRotation = 0;
+
+        window.addEventListener('keydown', (e) => {
+            if (isGameFinished) return; 
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.forward = true;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.backward = true;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.forward = false;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.backward = false;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        const setupMobileBtn = (id, action) => {
+            const btn = document.getElementById(id);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); if(!isGameFinished) keys[action] = true; });
+            btn.addEventListener('touchend', () => keys[action] = false);
+            btn.addEventListener('mousedown', () => { if(!isGameFinished) keys[action] = true; });
+            btn.addEventListener('mouseup', () => keys[action] = false);
+            btn.addEventListener('mouseleave', () => keys[action] = false);
+        };
+
+        setupMobileBtn('btn-gas', 'forward');
+        setupMobileBtn('btn-reverse', 'backward');
+        setupMobileBtn('btn-left', 'left');
+        setupMobileBtn('btn-right', 'right');
+
+        function resetGame() {
+            carGroup.position.set(0, 0, roadLength / 2 - 50);
+            carRotation = 0;
+            speed = 0;
+            totalCoins = 0;
+            isGameFinished = false;
+            bodyMat.color.setHex(0xff007f); // Kembalikan ke warna awal
+            coinScoreDisplay.innerText = totalCoins;
+            finishOverlay.classList.remove('show');
+            keys.forward = keys.backward = keys.left = keys.right = false;
+            spawnEntities();
+        }
+
+        document.getElementById('reset-btn').addEventListener('click', resetGame);
+        document.getElementById('play-again-btn').addEventListener('click', resetGame);
+
+        // --- INTERAKSI TAMBAHAN: HOVER, DRAG & DROP UTILS ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let selectedObstacle = null;
+
+        // Mengumpulkan seluruh part mobil agar saat dihover bisa berubah warna secara kesatuan
+        const carMeshParts = [];
+        carGroup.traverse(child => {
+            if (child.isMesh && child.material === bodyMat) {
+                carMeshParts.push(child);
+            }
+        });
+
+        function onMouseMove(event) {
+            // Normalisasi koordinat mouse
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            // 1. Logika Interaksi HOVER pada Mobil
+            const carIntersects = raycaster.intersectObjects(carMeshParts);
+            if (carIntersects.length > 0) {
+                bodyMat.color.setHex(0x00ffcc); // Berubah warna cyan neon saat di-hover kursor
+                document.body.style.cursor = 'pointer';
+            } else {
+                if (!selectedObstacle) {
+                    bodyMat.color.setHex(0xff007f); // Kembali ke warna semula
+                    document.body.style.cursor = 'default';
+                }
+            }
+
+            // 2. Logika Interaksi DRAG (Sambil Menahan Klik)
+            if (selectedObstacle) {
+                // Buat plane virtual horizontal pada ketinggian y = 0 untuk kalkulasi posisi drop
+                const planeZ = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+                const dragPoint = new THREE.Vector3();
+                raycaster.ray.intersectPlane(planeZ, dragPoint);
+                
+                // Batasi translasi pergeseran x agar pejalan kaki tetap berada di sekitar area jalan raya
+                selectedObstacle.mesh.position.x = THREE.MathUtils.clamp(dragPoint.x, -7, 7);
+            }
+        }
+
+        function onMouseDown(event) {
+            raycaster.setFromCamera(mouse, camera);
+            // Cek persimpangan klik dengan kumpulan objek rintangan pejalan kaki
+            const intersects = raycaster.intersectObjects(dragTargets);
+
+            if (intersects.length > 0) {
+                const hitMesh = intersects[0].object;
+                if (hitMesh.userData.parentObstacle) {
+                    selectedObstacle = hitMesh.userData.parentObstacle;
+                    selectedObstacle.isDragged = true; // Hentikan pergerakan otomatis jalannya saat ditarik
+                    document.body.style.cursor = 'grabbing';
+                }
+            }
+        }
+
+        function onMouseUp() {
+            if (selectedObstacle) {
+                selectedObstacle.isDragged = false;
+                selectedObstacle = null;
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        // Hubungkan event listener mouse & touch ke window
+        window.addEventListener('mousemove', onMouseMove, false);
+        window.addEventListener('mousedown', onMouseDown, false);
+        window.addEventListener('mouseup', onMouseUp, false);
+
+        // Dukungan Mobile Touch Drag & Drop
+        window.addEventListener('touchmove', (e) => {
+            if(e.touches.length > 0) {
+                mouse.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+                if (selectedObstacle) onMouseMove(e.touches[0]);
+            }
+        }, { passive: false });
+        window.addEventListener('touchstart', (e) => {
+            if(e.touches.length > 0) {
+                mouse.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+                onMouseDown(e.touches[0]);
+            }
+        }, { passive: false });
+        window.addEventListener('touchend', onMouseUp);
+
+
+        // --- 6. LOOP ANIMASI & LOGIKA ---
+        const speedoDisplay = document.getElementById('speedo');
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (keys.forward && !isGameFinished) {
+                speed = Math.min(speed + acceleration, maxSpeed);
+            } else if (keys.backward && !isGameFinished) {
+                speed = Math.max(speed - acceleration, -maxSpeed / 2);
+            } else {
+                if (speed > 0) speed = Math.max(0, speed - friction);
+                if (speed < 0) speed = Math.min(0, speed + friction);
+            }
+
+            if (Math.abs(speed) > 0.02) {
+                const turnFactor = 0.025; 
+                if (keys.left) carRotation += turnFactor;
+                if (keys.right) carRotation -= turnFactor;
+                
+                carRotation = Math.max(-0.7, Math.min(0.7, carRotation));
+            }
+
+            if (!keys.left && !keys.right && Math.abs(carRotation) > 0.01) {
+                carRotation *= 0.85; 
+            }
+
+            carGroup.rotation.y = carRotation;
+            carGroup.translateZ(-speed); 
+
+            if (carGroup.position.z < -roadLength / 2 + 10 && !isGameFinished) {
+                isGameFinished = true;
+                speed = 0;
+                finalCoinsDisplay.innerText = totalCoins;
+                finishOverlay.classList.add('show');
+            }
+
+            if (carGroup.position.x > 6.5) { carGroup.position.x = 6.5; carRotation *= 0.5; }
+            if (carGroup.position.x < -6.5) { carGroup.position.x = -6.5; carRotation *= 0.5; }
+
+            wheels.forEach((wheel) => { wheel.rotation.x -= speed * 2; });
+
+            if (keys.left) {
+                wheels[0].rotation.y = 0.2; wheels[1].rotation.y = 0.2;
+            } else if (keys.right) {
+                wheels[0].rotation.y = -0.2; wheels[1].rotation.y = -0.2;
+            } else {
+                wheels[0].rotation.y = 0; wheels[1].rotation.y = 0;
+            }
+
+            // --- IMPLEMENTASI TRANSFORMASI: KOIN ---
+            coinsArray.forEach((coin) => {
+                if (!coin.collected) {
+                    coin.mesh.rotation.y += 0.04;
+                    const dx = carGroup.position.x - coin.mesh.position.x;
+                    const dz = carGroup.position.z - coin.mesh.position.z;
+                    const distance = Math.sqrt(dx * dx + dz * dz);
+
+                    if (distance < 1.6) {
+                        coin.collected = true;
+                        totalCoins += 1;
+                        coinScoreDisplay.innerText = totalCoins;
+                    }
+                } else {
+                    if (coin.mesh.position.y < 5) {
+                        coin.vVelocity += 0.01;
+                        
+                        // 1. Transformasi Translasi: Koin meluncur bergerak ke atas (Y axis)
+                        coin.mesh.position.y += coin.vVelocity;
+                        
+                        // 2. Transformasi Skala: Koin mengecil secara uniform pada sumbu X, Y, Z
+                        coin.mesh.scale.x *= 0.9;
+                        coin.mesh.scale.y *= 0.9;
+                        coin.mesh.scale.z *= 0.9;
+                    } else {
+                        coin.mesh.visible = false; 
+                    }
+                }
+            });
+
+            // Logika Gerakan Obstacle Pejalan Kaki
+            obstaclesArray.forEach((obs) => {
+                // Hanya jalankan rintangan secara otomatis jika sedang tidak di-drag oleh user
+                if (!obs.isDragged) {
+                    obs.mesh.position.x += obs.speed * obs.direction;
+
+                    if (obs.mesh.position.x > 6) { obs.direction = -1; obs.mesh.rotation.y = Math.PI; }
+                    if (obs.mesh.position.x < -6) { obs.direction = 1; obs.mesh.rotation.y = 0; }
+                }
+
+                const ox = carGroup.position.x - obs.mesh.position.x;
+                const oz = carGroup.position.z - obs.mesh.position.z;
+                const obstacleDist = Math.sqrt(ox * ox + oz * oz);
+
+                if (obstacleDist < 1.8 && !isGameFinished) {
+                    speed = 0;
+                    if (totalCoins > 0) {
+                        totalCoins = Math.max(0, totalCoins - 2);
+                        coinScoreDisplay.innerText = totalCoins;
+                    }
+                    obs.mesh.position.x += obs.direction * 2;
+                }
+            });
+
+            const relativeCameraOffset = new THREE.Vector3(0, 2.3, 6.0);
+            const cameraOffset = relativeCameraOffset.applyMatrix4(carGroup.matrixWorld);
+            
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, cameraOffset.x, 0.1);
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, cameraOffset.y, 0.1);
+            camera.position.z = THREE.MathUtils.lerp(camera.position.z, cameraOffset.z, 0.1);
+            camera.lookAt(carGroup.position.x, carGroup.position.y + 0.6, carGroup.position.z);
+
+            speedoDisplay.innerText = Math.round(Math.abs(speed) * 160);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
